@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="name" content="Blockforge 3D" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Blockforge 3D</title>
+  <style>
+    :root { --ink:#16212f; --paper:#f8f5e9; --gold:#f6b63f; --green:#5ab36a; --blue:#3d86e7; }
+    * { box-sizing:border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; font-family:Arial, Helvetica, sans-serif; background:#9bd1e8; color:var(--ink); }
+    canvas { display:block; width:100%; height:100%; }
+    #hud { position:fixed; inset:0; pointer-events:none; }
+    #brand { position:absolute; left:22px; top:18px; display:flex; align-items:center; gap:10px; color:white; text-shadow:0 2px 8px #274b62; }
+    #brand .cube { width:38px; height:38px; transform:rotate(-7deg); border:3px solid white; border-radius:8px; background:linear-gradient(135deg,#f6d56a 0 50%,#cf9a31 50%); box-shadow:0 4px 0 #b97b24,0 8px 16px #31556b55; }
+    #brand strong { display:block; font-size:23px; letter-spacing:-1px; }
+    #brand span { display:block; font-size:11px; font-weight:bold; letter-spacing:3px; opacity:.9; }
+    #stats { position:absolute; right:20px; top:18px; display:flex; gap:8px; }
+    .stat { height:44px; min-width:92px; padding:8px 12px; border-radius:12px; background:#ffffffd9; border:2px solid #fff; box-shadow:0 5px 16px #31556b33; backdrop-filter:blur(8px); }
+    .stat small { display:block; color:#71808c; font-size:9px; font-weight:900; letter-spacing:1.4px; }
+    .stat b { font-size:17px; }
+    #hotbar { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); display:flex; gap:7px; padding:8px; border:2px solid #ffffffcc; border-radius:18px; background:#ffffffb8; box-shadow:0 8px 24px #31556b35; pointer-events:auto; }
+    .slot { position:relative; width:64px; height:64px; border:0; border-radius:11px; background:#eef4f1; cursor:pointer; transition:.15s; }
+    .slot:hover { transform:translateY(-3px); }
+    .slot.active { background:white; box-shadow:0 0 0 3px #f6b63f,0 5px 12px #25485a33; }
+    .slot kbd { position:absolute; left:6px; top:5px; font:800 10px Arial; color:#75818b; }
+    .block-icon { position:absolute; width:30px; height:30px; left:17px; top:23px; border:3px solid #00000018; border-radius:5px; transform:rotate(-8deg); box-shadow:0 5px 0 #00000022; }
+    .wood { background:#b97a3e; }.stone { background:#87949a; }.grass { background:linear-gradient(#67b94d 0 24%,#80633b 24%); }.brick { background:#b85c49; }.glass { background:linear-gradient(135deg,#d8fbff,#78bdd5); }
+    #toast { position:absolute; left:50%; bottom:104px; transform:translate(-50%,12px); opacity:0; background:#172735dd; color:white; border-radius:20px; padding:10px 16px; font-weight:800; font-size:13px; transition:.25s; }
+    #toast.show { opacity:1; transform:translate(-50%,0); }
+    #crosshair { position:absolute; left:50%; top:50%; width:18px; height:18px; transform:translate(-50%,-50%); }
+    #crosshair:before,#crosshair:after { content:""; position:absolute; background:#ffffffdd; box-shadow:0 1px 2px #000; }
+    #crosshair:before { width:2px; height:18px; left:8px; }.crosshair:after,#crosshair:after { height:2px; width:18px; top:8px; }
+    #controls { position:absolute; left:20px; bottom:20px; background:#ffffffc9; border:2px solid white; border-radius:14px; padding:9px 12px; font-size:11px; font-weight:bold; box-shadow:0 5px 16px #31556b22; }
+    #controls b { display:inline-block; min-width:21px; height:21px; line-height:21px; text-align:center; border-radius:6px; background:#26394a; color:white; margin:0 2px; }
+    #buildPrompt { position:absolute; left:50%; top:22px; transform:translateX(-50%); background:#fff4d1dd; border:2px solid white; border-radius:13px; padding:8px 13px; font-size:12px; font-weight:900; box-shadow:0 5px 15px #31556b22; }
+    #buildPrompt span { color:#d49020; }
+    @media (max-width:700px) {
+      #brand { left:12px; top:10px; } #brand strong { font-size:17px; } #brand .cube { width:31px;height:31px; }
+      #stats { right:9px; top:9px; } .stat { height:38px; min-width:auto; padding:6px 8px; } .stat small { font-size:8px; }.stat b{font-size:14px}
+      #hotbar { bottom:8px; gap:4px; padding:5px; } .slot { width:52px;height:52px; }.block-icon{left:14px;top:19px;width:27px;height:27px}
+      #controls { display:none; } #buildPrompt { top:58px; font-size:10px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="brand"><div class="cube"></div><div><strong>BLOCKFORGE</strong><span>3D CRAFT</span></div></div>
+    <div id="stats"><div class="stat"><small>BLOCKS</small><b id="blocks">28</b></div><div class="stat"><small>SCORE</small><b id="score">0</b></div></div>
+    <div id="buildPrompt">BUILD: <span id="task">Make a warm cabin</span></div>
+    <div id="crosshair"></div>
+    <div id="controls"><b>WASD</b> move &nbsp; <b>Click</b> place &nbsp; <b>Right</b> remove</div>
+    <div id="toast">Block placed!</div>
+    <div id="hotbar">
+      <button class="slot active" data-type="grass"><kbd>1</kbd><i class="block-icon grass"></i></button>
+      <button class="slot" data-type="wood"><kbd>2</kbd><i class="block-icon wood"></i></button>
+      <button class="slot" data-type="stone"><kbd>3</kbd><i class="block-icon stone"></i></button>
+      <button class="slot" data-type="brick"><kbd>4</kbd><i class="block-icon brick"></i></button>
+      <button class="slot" data-type="glass"><kbd>5</kbd><i class="block-icon glass"></i></button>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const canvas=document.querySelector('#game');
+    const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.setClearColor(0x9dd4ea);
+    const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0xaddbea,18,42);
+    const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);
+    camera.position.set(10,11,15); camera.lookAt(-1,1,0);
+
+    scene.add(new THREE.HemisphereLight(0xeefaff,0x718750,2));
+    const sun=new THREE.DirectionalLight(0xfff1c4,3); sun.position.set(-8,14,8); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-16;sun.shadow.camera.right=16;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16; scene.add(sun);
+
+    const mats={
+      grass:[new THREE.MeshStandardMaterial({color:0x80633b}),new THREE.MeshStandardMaterial({color:0x80633b}),new THREE.MeshStandardMaterial({color:0x63a94c}),new THREE.MeshStandardMaterial({color:0x80633b}),new THREE.MeshStandardMaterial({color:0x80633b}),new THREE.MeshStandardMaterial({color:0x80633b})],
+      wood:new THREE.MeshStandardMaterial({color:0xb97a3e,roughness:.8}),
+      stone:new THREE.MeshStandardMaterial({color:0x87949a,roughness:.95}),
+      brick:new THREE.MeshStandardMaterial({color:0xb85c49,roughness:.9}),
+      glass:new THREE.MeshStandardMaterial({color:0xaeeaf1,transparent:true,opacity:.55,roughness:.15})
+    };
+    const geo=new THREE.BoxGeometry(1,1,1); const blocks=[];
+    function block(x,y,z,type='grass') { const m=new THREE.Mesh(geo,Array.isArray(mats[type])?mats[type]:mats[type]); m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;m.userData.type=type;scene.add(m);blocks.push(m);return m; }
+
+    // Ground island
+    for(let x=-7;x<=7;x++) for(let z=-7;z<=7;z++){ if(x*x+z*z<62) block(x,-.5,z,'grass'); }
+
+    // Starter cabin
+    function cabin(){
+      for(let x=-4;x<=-1;x++) for(let z=-3;z<=1;z++) block(x,.5,z,x===-4||x===-1||z===-3||z===1?'brick':'wood');
+      for(let x=-4;x<=-1;x++) for(let z=-3;z<=1;z++) if((x+x-z)%3!==0) block(x,1.5,z,'wood');
+      for(let x=-4;x<=-1;x++) for(let z=-3;z<=1;z++) block(x,2.5,z,z===-3||z===1?'brick':'wood');
+      for(let x=-4;x<=-1;x++) for(let z=-3;z<=1;z++) block(x,3.5,z,'brick');
+      block(-2.5,.5,1,'glass'); block(-2.5,1.5,1,'wood');
+    }
+    cabin();
+
+    // Trees and rocks
+    function tree(x,z){ for(let y=.5;y<4;y++) block(x,y,z,'wood'); for(let xx=-1;xx<=1;xx++) for(let yy=3;yy<=4;yy++) for(let zz=-1;zz<=1;zz++) if(Math.abs(xx)+Math.abs(zz)+Math.abs(yy-3.5)<3.2) block(x+xx,yy,z+zz,'grass'); }
+    tree(5,3); tree(4,-4); tree(-6,-5);
+    for(const p of [[6,-1],[2,-5],[-6,4],[-5,6]]) block(p[0],.5,p[1],'stone');
+
+    // Clouds
+    const cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.9});
+    function cloud(x,y,z){const g=new THREE.Group();for(let i=0;i<5;i++){const q=new THREE.Mesh(new THREE.SphereGeometry(.8+i%2*.25,12,8),cloudMat);q.position.set(i*.65,Math.sin(i)*.18,0);g.add(q)}g.position.set(x,y,z);g.scale.setScalar(.9);scene.add(g)}
+    cloud(-7,9,-8);cloud(7,8,-12);cloud(1,10,-15);
+
+    let selected='grass', yaw=0, pitch=0, keys={}; let placed=28, score=0;
+    const ray=new THREE.Raycaster(); const mouse=new THREE.Vector2(0,0);
+    function refreshStats(){document.querySelector('#blocks').textContent=placed;document.querySelector('#score').textContent=score}
+    refreshStats();
+
+    document.querySelectorAll('.slot').forEach(s=>s.onclick=()=>{document.querySelector('.slot.active').classList.remove('active');s.classList.add('active');selected=s.dataset.type});
+    addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if('12345'.includes(e.key)){const s=document.querySelectorAll('.slot')[+e.key-1];s.click()} });
+    addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+    canvas.addEventListener('mousemove',e=>{ if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch-=e.movementY*.0025;pitch=Math.max(-1.25,Math.min(1.25,pitch));}});
+    canvas.addEventListener('click',()=>{ if(!document.pointerLockElement) canvas.requestPointerLock(); });
+
+    canvas.addEventListener('mousedown',e=>{
+      if(document.pointerLockElement!==canvas)return;
+      ray.setFromCamera(mouse,camera); const hits=ray.intersectObjects(blocks,false); if(!hits.length)return;
+      const hit=hits[0];
+      if(e.button===2){ if(hit.object.position.y>.0){scene.remove(hit.object);blocks.splice(blocks.indexOf(hit.object),1);placed=Math.max(0,placed-1);score=Math.max(0,score-2)}}
+      else {const p=hit.object.position.clone().add(hit.face.normal); if(p.length()<15){block(p.x,p.y,p.z,selected);placed++;score+=10;showToast(selected==='glass'?'Clear glass placed!':'Block placed!')}}
+      refreshStats();
+    });
+    canvas.addEventListener('contextmenu',e=>e.preventDefault());
+    function showToast(t){const el=document.querySelector('#toast');el.textContent=t;el.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>el.classList.remove('show'),900)}
+
+    // UI hotbar touch selection
+    let last=performance.now();
+    function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;
+      const dir=new THREE.Vector3(); const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)); const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+      if(keys.w||keys.arrowup)dir.add(forward); if(keys.s||keys.arrowdown)dir.sub(forward); if(keys.d||keys.arrowright)dir.add(right); if(keys.a||keys.arrowleft)dir.sub(right);
+      if(dir.lengthSq()){dir.normalize().multiplyScalar(dt*5);camera.position.add(dir);camera.position.x=Math.max(-10,Math.min(10,camera.position.x));camera.position.z=Math.max(-10,Math.min(10,camera.position.z));}
+      camera.rotation.set(pitch,yaw,0,'YXZ');
+      sun.position.x=-8+Math.sin(now*.00008)*3;
+      renderer.render(scene,camera);
+    }requestAnimationFrame(animate);
+
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
+  </script>
+</body>
+</html>
